@@ -8,7 +8,7 @@ IF[{- !$disabled{sm3} -}]
     $SM3ASM_riscv64=sm3_riscv.c sm3-riscv64-zbb.S sm3-riscv64-zvksh.S
     $SM3DEF_riscv64=OPENSSL_SM3_ASM
 
-    $SM3ASM_x86_64=sm3-x86_64.S
+    $SM3ASM_x86_64=sm3-x86_64.S sm3-x86_64-ccs.S
     $SM3DEF_x86_64=OPENSSL_SM3_ASM
 
     # Now that we have defined all the arch specific variables, use the
@@ -28,5 +28,6 @@ IF[{- !$disabled{sm3} -}]
   GENERATE[sm3-riscv64-zbb.S]=asm/sm3-riscv64-zbb.pl
   GENERATE[sm3-riscv64-zvksh.S]=asm/sm3-riscv64-zvksh.pl
   GENERATE[sm3-x86_64.S]=asm/sm3-x86_64.pl
+  GENERATE[sm3-x86_64-ccs.S]=asm/sm3-x86_64-ccs.pl
 ENDIF
 
