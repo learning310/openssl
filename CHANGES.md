@@ -67,6 +67,12 @@ OpenSSL 3.2
 
    *Viktor Dukhovni*
 
+ * Extended OPENSSL_ia32cap support to accommodate additional CPUID feature/capability bits
+   in leaf 0xC0000001 (Centaur Extended Feature Flags). Enabled x86-64 SM3/4 optimizations
+   with CCS ISA Extension. Enabled x86-64 SM2 optimizations with SM2 ISA Extension.
+
+   *George Xue, Yun Shen, Alan Song*
+
 ### Changes between 3.2.2 and 3.2.3 [3 Sep 2024]
 
  * Fixed possible denial of service in X.509 name checks.

@@ -33,7 +33,7 @@ print<<___;
 	call	OPENSSL_cpuid_setup
 
 .hidden	OPENSSL_ia32cap_P
-.comm	OPENSSL_ia32cap_P,16,4
+.comm	OPENSSL_ia32cap_P,20,4
 
 .text
 
@@ -93,6 +93,28 @@ OPENSSL_ia32_cpuid:
 	or	%eax,%r9d		# 0 indicates Intel CPU
 	jz	.Lintel
 
+	cmp	\$0x746E6543,%ebx	# "Cent"
+	setne	%al
+	mov	%eax,%esi
+	cmp	\$0x48727561,%edx	# "aurH"
+	setne	%al
+	or	%eax,%esi
+	cmp	\$0x736C7561,%ecx	# "auls"
+	setne	%al
+	or	%eax,%esi		# 0 indicates Zhaoxin CPU
+	jz	.Lzhaoxin
+
+	cmp	\$0x68532020,%ebx	# "  Sh"
+	setne	%al
+	mov	%eax,%esi
+	cmp	\$0x68676E61,%edx	# "angh"
+	setne	%al
+	or	%eax,%esi
+	cmp	\$0x20206961,%ecx	# "ai  "
+	setne	%al
+	or	%eax,%esi		# 0 indicates Zhaoxin CPU
+	jz	.Lzhaoxin
+
 	cmp	\$0x68747541,%ebx	# "Auth"
 	setne	%al
 	mov	%eax,%r10d
@@ -132,6 +154,16 @@ OPENSSL_ia32_cpuid:
 	ja	.Lgeneric
 	and	\$0xefffffff,%edx	# ~(1<<28)
 	jmp	.Lgeneric
+
+.Lzhaoxin:
+	mov	\$0xC0000000,%eax
+	cpuid
+	cmp	\$0xC0000001,%eax
+	jb	.Lintel
+	mov	\$0xC0000001,%eax
+	cpuid
+	or	\$0x10,%edx
+	mov	%edx,16(%rdi)
 
 .Lintel:
 	cmp	\$4,%r11d

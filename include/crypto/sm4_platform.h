@@ -39,6 +39,14 @@ static inline int vpsm4_ex_capable(void)
 #   define HWSM4_ecb_encrypt sm4_v8_ecb_encrypt
 #   define HWSM4_ctr32_encrypt_blocks sm4_v8_ctr32_encrypt_blocks
 #  endif
+#  if !defined(I386_ONLY) && (\
+    defined(__i386) || defined(__i386__) || defined(_M_IX86) || \
+    defined(__x86_64) || defined(__x86_64__) || defined(_M_AMD64) || defined(_M_X64) )
+#   define CCS_CAPABLE ((OPENSSL_ia32cap_P[4] & 0x20) && (OPENSSL_ia32cap_P[4] & 0x30))
+void ccs_mode_encrypt(unsigned char *out, const unsigned char *in,
+                     const SM4_KEY *key, size_t len, unsigned char *ivec, const int ctl);
+#endif /* CCS */
+
 # endif /* OPENSSL_CPUID_OBJ */
 
 # if defined(HWSM4_CAPABLE)

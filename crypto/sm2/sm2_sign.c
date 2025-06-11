@@ -20,6 +20,36 @@
 #include <openssl/bn.h>
 #include <string.h>
 
+static int GMI_SM2_sign_preprocess1(const EC_KEY *eckey, const uint8_t *id, const size_t id_len, uint8_t *out)
+{
+    uint16_t entl = (uint16_t)(8 * id_len);
+    uint8_t *scratch = (uint8_t *)OPENSSL_zalloc(SCRATCH_SIZE);
+    uint8_t *key = NULL;
+    int ret = 0;
+    size_t cword = 0x20, f_ok;
+    size_t keylen;
+    uint8_t *buf = (uint8_t *)OPENSSL_zalloc(2 + id_len);
+
+    memcpy(buf, &entl, 2);
+    memcpy(buf + 2, id, id_len);
+
+    keylen = EC_KEY_key2buf(eckey, POINT_CONVERSION_UNCOMPRESSED, &key, NULL);
+    __asm__ __volatile__(
+        ".byte 0xf2,0x0f,0xa6,0xc0"
+        :"=d"(f_ok)
+        :"a"(buf), "b"(key), "d"(cword), "S"(scratch), "D"(out)
+        :"memory"
+    );
+
+    ret = !(f_ok & 0x40);
+
+    OPENSSL_clear_free(key, keylen);
+    OPENSSL_free(scratch);
+    OPENSSL_free(buf);
+
+    return ret;
+}
+
 int ossl_sm2_compute_z_digest(uint8_t *out,
                               const EVP_MD *digest,
                               const uint8_t *id,
@@ -47,6 +77,12 @@ int ossl_sm2_compute_z_digest(uint8_t *out,
     if (pubkey == NULL) {
         ERR_raise(ERR_LIB_SM2, ERR_R_PASSED_NULL_PARAMETER);
         goto done;
+    }
+
+    if (GMI_SM2_CAPABLE) {
+        if (GMI_SM2_sign_preprocess1(key, id, id_len, out)) {
+            return 1;
+        }
     }
 
     hash = EVP_MD_CTX_new();
@@ -452,6 +488,33 @@ int ossl_sm2_do_verify(const EC_KEY *key,
     return ret;
 }
 
+static int GMI_SM2_sign(const EC_KEY *eckey, const unsigned char *dgst, unsigned char *sig, unsigned int *siglen)
+{
+    uint8_t *scratch = (uint8_t *)OPENSSL_zalloc(SCRATCH_SIZE);
+    int ret = 0;
+    size_t cword = 0x4, out_len = 0, f_ok;
+    uint8_t *key = NULL;
+    size_t keylen;
+
+    keylen = EC_KEY_priv2buf(eckey, &key);
+    __asm__ __volatile__(
+        ".byte 0xf2,0x0f,0xa6,0xc0"
+        :"=c"(out_len),"=d"(f_ok)
+        :"a"(dgst), "b"(key), "d"(cword), "S"(scratch), "D"(sig)
+        :"memory"
+    );
+
+    ret = !(f_ok & 0x40);
+
+    if (ret)
+        *siglen = out_len;
+
+    OPENSSL_clear_free(key, keylen);
+    OPENSSL_free(scratch);
+
+    return ret;
+}
+
 int ossl_sm2_internal_sign(const unsigned char *dgst, int dgstlen,
                            unsigned char *sig, unsigned int *siglen,
                            EC_KEY *eckey)
@@ -464,6 +527,14 @@ int ossl_sm2_internal_sign(const unsigned char *dgst, int dgstlen,
     if (sig == NULL) {
         ERR_raise(ERR_LIB_SM2, ERR_R_PASSED_NULL_PARAMETER);
         goto done;
+    }
+
+    const char *name = EVP_RAND_get0_name(EVP_RAND_CTX_get0_rand(
+        RAND_get0_private(ossl_ec_key_get_libctx(eckey))));
+    if (GMI_SM2_CAPABLE && strcmp(name, "FAKE") != 0) {
+        if (GMI_SM2_sign(eckey, dgst, sig, siglen)) {
+            return 1;
+        }
     }
 
     e = BN_bin2bn(dgst, dgstlen, NULL);
@@ -493,6 +564,30 @@ int ossl_sm2_internal_sign(const unsigned char *dgst, int dgstlen,
     return ret;
 }
 
+static int GMI_SM2_verify(const EC_KEY *eckey, const unsigned char *dgst, const unsigned char *sig, int sig_len)
+{
+    uint8_t *scratch = (uint8_t *)OPENSSL_zalloc(SCRATCH_SIZE);
+    int ret = 0;
+    size_t cword = 0x8, f_ok;
+    uint8_t *key = NULL;
+    size_t keylen;
+
+    keylen = EC_KEY_key2buf(eckey, POINT_CONVERSION_UNCOMPRESSED, &key, NULL);
+    __asm__ __volatile__(
+        ".byte 0xf2,0x0f,0xa6,0xc0"
+        :"=c"(f_ok)
+        :"a"(dgst), "b"(key), "d"(cword), "S"(scratch), "D"(sig)
+        :"memory"
+    );
+
+    ret = f_ok;
+
+    OPENSSL_clear_free(key, keylen);
+    OPENSSL_free(scratch);
+
+    return ret;
+}
+
 int ossl_sm2_internal_verify(const unsigned char *dgst, int dgstlen,
                              const unsigned char *sig, int sig_len,
                              EC_KEY *eckey)
@@ -518,6 +613,12 @@ int ossl_sm2_internal_verify(const unsigned char *dgst, int dgstlen,
     if (derlen != sig_len || memcmp(sig, der, derlen) != 0) {
         ERR_raise(ERR_LIB_SM2, SM2_R_INVALID_ENCODING);
         goto done;
+    }
+
+    if (GMI_SM2_CAPABLE) {
+        if (GMI_SM2_verify(eckey, dgst, sig, sig_len)) {
+            return 1;
+        }
     }
 
     e = BN_bin2bn(dgst, dgstlen, NULL);
