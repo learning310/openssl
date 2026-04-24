@@ -167,6 +167,31 @@ CPUID.(EAX=24H,ECX=0H).EBX:
 
 =back
 
+=head2 Notable Capability Bits for LV5
+=over 4
+
+=item bit #320 denoting present of SM2 instruction;
+
+=item bit #320+1 denoting enabled of SM2 instruction;
+
+=item bit #320+4 denoting present of CCS extension;
+
+=item bit #320+5 denoting enabled of CCS extension;
+
+=item bit #320+6 denoting present of ACE extension;
+
+=item bit #320+7 denoting enabled of ACE extension;
+
+=item bit #320+10 denoting present of PHE extension;
+
+=item bit #320+11 denoting enabled of PHE extension;
+
+=item bit #320+25 denoting present of PHE2 extension;
+
+=item bit #320+26 denoting enabled of PHE2 extension;
+
+=back
+
 =head2 OPENSSL_ia32cap environment variable
 
 The B<OPENSSL_ia32cap> environment variable provides a mechanism to override
