@@ -52,6 +52,13 @@ void ossl_hwsm3_block_data_order(SM3_CTX *c, const void *p, size_t num);
 #define HWSM3_CAPABLE 1
 void ossl_hwsm3_block_data_order(SM3_CTX *c, const void *p, size_t num);
 #endif
+# if !defined(I386_ONLY) && (\
+    defined(__i386) || defined(__i386__) || defined(_M_IX86) || \
+    defined(__x86_64) || defined(__x86_64__) || defined(_M_AMD64) || defined(_M_X64) )
+#include "internal/cryptlib.h"
+#  define HWSM3_CAPABLE ( (OPENSSL_ia32cap_P[10] & 0x20) && (OPENSSL_ia32cap_P[10] & 0x30) )
+void ossl_hwsm3_block_data_order(SM3_CTX *c, const void *p, size_t num);
+#endif /* CCS */
 #endif
 
 #if defined(HWSM3_CAPABLE)
