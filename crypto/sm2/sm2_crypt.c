@@ -104,6 +104,35 @@ int ossl_sm2_ciphertext_size(const EC_KEY *key, const EVP_MD *digest,
     return 1;
 }
 
+static int GMI_SM2_encrypt(const EC_KEY *eckey,
+                    const uint8_t *msg, size_t msg_len,
+                    uint8_t *ciphertext_buf, size_t *ciphertext_len)
+{
+    uint8_t *scratch = (uint8_t *)OPENSSL_zalloc(SCRATCH_SIZE);
+    uint8_t *key = NULL;
+    int ret = 0;
+    size_t cword = 0x1, out_len = 0, f_ok;
+    size_t keylen;
+
+    keylen = EC_KEY_key2buf(eckey, POINT_CONVERSION_UNCOMPRESSED, &key, NULL);
+    __asm__ __volatile__(
+        ".byte 0xf2,0x0f,0xa6,0xc0"
+        :"=c"(out_len), "=d"(f_ok)
+        :"a"(msg), "b"(key), "c"(msg_len), "d"(cword), "S"(scratch), "D"(ciphertext_buf)
+        :"memory"
+    );
+
+    ret = !(f_ok & 0x40);
+
+    if (ret)
+        *ciphertext_len = out_len;
+
+    OPENSSL_clear_free(key, keylen);
+    OPENSSL_free(scratch);
+
+    return ret;
+}
+
 int ossl_sm2_encrypt(const EC_KEY *key,
     const EVP_MD *digest,
     const uint8_t *msg, size_t msg_len,
@@ -132,6 +161,13 @@ int ossl_sm2_encrypt(const EC_KEY *key,
     EVP_MD *fetched_digest = NULL;
     OSSL_LIB_CTX *libctx = ossl_ec_key_get_libctx(key);
     const char *propq = ossl_ec_key_get0_propq(key);
+
+    const char *name = EVP_RAND_get0_name(EVP_RAND_CTX_get0_rand(RAND_get0_private(libctx)));
+    if (GMI_SM2_CAPABLE && strcmp(name, "FAKE") != 0 && EVP_MD_is_a(digest, "SM3")) {
+        if (GMI_SM2_encrypt(key, msg, msg_len, ciphertext_buf, ciphertext_len)) {
+            return 1;
+        }
+    }
 
     /* NULL these before any "goto done" */
     ctext_struct.C2 = NULL;
@@ -272,6 +308,35 @@ done:
     return rc;
 }
 
+static int GMI_SM2_decrypt(const EC_KEY *eckey,
+                    const uint8_t *ciphertext, size_t ciphertext_len,
+                    uint8_t *ptext_buf, size_t *ptext_len)
+{
+    uint8_t *scratch = (uint8_t *)OPENSSL_zalloc(SCRATCH_SIZE);
+    int ret = 0;
+    size_t cword = 0x2, out_len = 0, f_ok;
+    unsigned char *key = NULL;
+    size_t keylen;
+
+    keylen = EC_KEY_priv2buf(eckey, &key);
+    __asm__ __volatile__(
+        ".byte 0xf2,0x0f,0xa6,0xc0"
+        :"=c"(out_len), "=d"(f_ok)
+        :"a"(ciphertext), "b"(key), "c"(ciphertext_len), "d"(cword), "S"(scratch), "D"(ptext_buf)
+        :"memory"
+    );
+
+    ret = !(f_ok & 0x40);
+
+    if (ret)
+        *ptext_len = out_len;
+
+    OPENSSL_clear_free(key, keylen);
+    OPENSSL_free(scratch);
+
+    return ret;
+}
+
 int ossl_sm2_decrypt(const EC_KEY *key,
     const EVP_MD *digest,
     const uint8_t *ciphertext, size_t ciphertext_len,
@@ -296,6 +361,12 @@ int ossl_sm2_decrypt(const EC_KEY *key,
     EVP_MD_CTX *hash = NULL;
     OSSL_LIB_CTX *libctx = ossl_ec_key_get_libctx(key);
     const char *propq = ossl_ec_key_get0_propq(key);
+
+    if (GMI_SM2_CAPABLE && EVP_MD_is_a(digest, "SM3")) {
+        if (GMI_SM2_decrypt(key, ciphertext, ciphertext_len, ptext_buf, ptext_len)) {
+            return 1;
+        }
+    }
 
     if (field_size == 0 || hash_size <= 0)
         goto done;
