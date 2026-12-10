@@ -51,6 +51,13 @@ void rv64i_zvksed_sm4_encrypt(const unsigned char *in, unsigned char *out,
 void rv64i_zvksed_sm4_decrypt(const unsigned char *in, unsigned char *out,
                               const SM4_KEY *key);
 #  endif /* RV64 */
+#  if !defined(I386_ONLY) && (\
+    defined(__i386) || defined(__i386__) || defined(_M_IX86) || \
+    defined(__x86_64) || defined(__x86_64__) || defined(_M_AMD64) || defined(_M_X64) )
+#   define CCS_CAPABLE ((OPENSSL_ia32cap_P[4] & 0x20) && (OPENSSL_ia32cap_P[4] & 0x30))
+void ccs_mode_encrypt(unsigned char *out, const unsigned char *in,
+                     const SM4_KEY *key, size_t len, unsigned char *ivec, const int ctl);
+#endif /* CCS */
 # endif /* OPENSSL_CPUID_OBJ */
 
 # if defined(HWSM4_CAPABLE)
