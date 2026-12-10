@@ -44,5 +44,57 @@ ccs_mode_encrypt:
 ___
 }
 
+# ccs_sm4_ecb_encrypt(const unsigned char in[16], unsigned char out[16], const void *key);
+# in = %rdi, out=%rsi, key=%rdx
+{
+$code .= <<___;
+.align 16
+.globl ccs_sm4_ecb_encrypt
+.type ccs_sm4_ecb_encrypt,\@function
+ccs_sm4_ecb_encrypt:
+    push %rbx   # save rbx
+
+    mov \$0x60,%rax
+    mov \$1,%rcx
+    mov %rdx,%rbx
+    mov %rsi,%r9
+    mov %rdi,%rsi
+    mov %r9,%rdi
+
+    .byte   0xf3,0x0f,0xa7,0xf0
+
+    pop %rbx        #restore rbx
+    ret
+
+.size ccs_sm4_ecb_encrypt,.-ccs_sm4_ecb_encrypt
+___
+}
+
+# ccs_sm4_ecb_decrypt(const unsigned char in[16], unsigned char out[16], const void *key);
+# in = %rdi, out=%rsi, key=%rdx
+{
+$code .= <<___;
+.align 16
+.globl ccs_sm4_ecb_decrypt
+.type ccs_sm4_ecb_decrypt,\@function
+ccs_sm4_ecb_decrypt:
+    push %rbx   # save rbx
+
+    mov \$0x61,%rax
+    mov \$1,%rcx
+    mov %rdx,%rbx
+    mov %rsi,%r9
+    mov %rdi,%rsi
+    mov %r9,%rdi
+
+    .byte   0xf3,0x0f,0xa7,0xf0
+
+    pop %rbx        #restore rbx
+    ret
+
+.size ccs_sm4_ecb_decrypt,.-ccs_sm4_ecb_decrypt
+___
+}
+
 print $code;
 close STDOUT or die "error closing STDOUT: $!";
