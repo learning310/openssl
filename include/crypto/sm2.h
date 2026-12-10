@@ -18,6 +18,8 @@
 # if !defined(OPENSSL_NO_SM2) && !defined(FIPS_MODULE)
 
 #  include <openssl/ec.h>
+#  include <openssl/rand.h>
+#  include "internal/cryptlib.h"
 #  include "crypto/types.h"
 
 int ossl_sm2_key_private_check(const EC_KEY *eckey);
@@ -82,5 +84,16 @@ int ossl_sm2_decrypt(const EC_KEY *key,
 
 const unsigned char *ossl_sm2_algorithmidentifier_encoding(int md_nid,
                                                            size_t *len);
+
+# if !defined(I386_ONLY) && (\
+    defined(__i386) || defined(__i386__) || defined(_M_IX86) || \
+    defined(__x86_64) || defined(__x86_64__) || defined(_M_AMD64) || defined(_M_X64) )
+#  define GMI_SM2_CAPABLE ((OPENSSL_ia32cap_P[4] & 0x2) && (OPENSSL_ia32cap_P[4] & 0x3))
+#  define SCRATCH_SIZE (8192)
+#else
+#  define GMI_SM2_CAPABLE (0)
+#  define SCRATCH_SIZE (0)
+#endif /* GMI_SM2 */
+
 # endif /* OPENSSL_NO_SM2 */
 #endif
