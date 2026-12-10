@@ -226,6 +226,10 @@ sub BODY_00_15() {
 	&and	("ebx",1<<28|1<<9);	# mask AVX and SSSE3 bits
 	&test	("edx",1<<29)		if ($shaext);	# check for SHA
 	&jnz	(&label("shaext"))	if ($shaext);
+	&picmeup("edx","OPENSSL_ia32cap_P",$K256,&label("K256"));
+	&mov	("edx",&DWP(16,"edx"));
+	&test	("edx",1<<11)
+	&jnz	(&label("xsha256ext"));
 	&or	("ecx","ebx");
 	&and	("ecx",1<<28|1<<30);
 	&cmp	("ecx",1<<28|1<<30);
@@ -243,6 +247,16 @@ sub BODY_00_15() {
 	&jae	(&label("unrolled"));
 						} }
 	&jmp	(&label("loop"));
+
+&set_label("xsha256ext",32);
+	&mov	("esp", &DWP(12,"esp")); # restore sp
+
+	&mov	("edi",&wparam(0));
+	&mov	("esi",&wparam(1));
+	&mov	("ecx",&wparam(2));
+	&mov	("eax",-1);
+	&data_byte(0xf3,0x0f,0xa6,0xd0);	# rep xsha256
+&function_end_A();
 
 sub COMPACT_LOOP() {
 my $suffix=shift;

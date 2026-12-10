@@ -143,6 +143,8 @@ if (!$avx && `$ENV{CC} -v 2>&1` =~ /((?:clang|LLVM) version|.*based on LLVM) ([0
 $shaext=1;	### set to zero if compiling for 1.0.1
 $avx=1		if (!$shaext && $avx);
 
+$phe=1; ## PADLOCK HASH ENGINE
+
 open OUT,"| \"$^X\" \"$xlate\" $flavour \"$output\""
     or die "can't call $xlate: $!";
 *STDOUT=*OUT;
@@ -279,11 +281,20 @@ $code.=<<___ if ($SZ==4 || $avx);
 	lea	OPENSSL_ia32cap_P(%rip),%r11
 	mov	0(%r11),%r9d
 	mov	4(%r11),%r10d
+	mov 16(%r11),%r8d
 	mov	8(%r11),%r11d
 ___
 $code.=<<___ if ($SZ==4 && $shaext);
 	test	\$`1<<29`,%r11d		# check for SHA
 	jnz	_shaext_shortcut
+___
+$code.=<<___ if ($SZ==4 && $phe);
+	test	\$`1<<11`,%r8d		# check xsha256 for phe
+	jnz	_xsha256_shortcut
+___
+$code.=<<___ if ($SZ==8 && $phe);
+	test	\$`1<<26`,%r8d		# check xsha512 for phe
+	jnz	_xsha512_shortcut
 ___
 $code.=<<___ if ($avx && $SZ==8);
 	test	\$`1<<11`,%r10d		# check for XOP
@@ -557,6 +568,68 @@ $TABLE:
 .previous
 ___
 }
+
+if ($SZ==4 && $phe) {{
+$code .= <<___;
+.align	64
+.globl sha256_block_data_order_phe
+.type sha256_block_data_order_phe,\@function
+sha256_block_data_order_phe:
+_xsha256_shortcut:
+	mov	%rdx,%rcx
+	mov	%rdi,%rdx		# put aside %rdi
+	movups	(%rdi),%xmm0		# copy-in context
+	sub	\$128+8,%rsp
+	movups	16(%rdi),%xmm1
+	movaps	%xmm0,(%rsp)
+	mov	%rsp,%rdi
+	movaps	%xmm1,16(%rsp)
+	mov	\$-1,%rax
+	.byte	0xf3,0x0f,0xa6,0xd0	# rep xsha256
+	movaps	(%rsp),%xmm0
+	movaps	16(%rsp),%xmm1
+	add	\$128+8,%rsp
+	movups	%xmm0,(%rdx)		# copy-out context
+	movups	%xmm1,16(%rdx)
+	ret
+.size sha256_block_data_order_phe,.-sha256_block_data_order_phe
+___
+}}
+
+
+if ($SZ==8 && $phe) {{
+$code .= <<___;
+.align	64
+.globl sha512_block_data_order_phe
+.type sha512_block_data_order_phe,\@function
+sha512_block_data_order_phe:
+_xsha512_shortcut:
+	mov	%rdx,%rcx
+	mov	%rdi,%rdx		# put aside %rdi
+	movups	(%rdi),%xmm0		# copy-in context
+	sub	\$128+8,%rsp
+	movups	16(%rdi),%xmm1
+	movups	32(%rdi),%xmm2
+	movups	48(%rdi),%xmm3
+	movaps	%xmm0,(%rsp)
+	mov	%rsp,%rdi
+	movaps	%xmm1,16(%rsp)
+	movaps	%xmm2,32(%rsp)
+	movaps	%xmm3,48(%rsp)
+	.byte	0xf3,0x0f,0xa6,0xe0	# rep xha512
+	movaps	(%rsp),%xmm0
+	movaps	16(%rsp),%xmm1
+	movaps	32(%rsp),%xmm2
+	movaps	48(%rsp),%xmm3
+	add	\$128+8,%rsp
+	movups	%xmm0,(%rdx)		# copy-out context
+	movups	%xmm1,16(%rdx)
+	movups	%xmm2,32(%rdx)
+	movups	%xmm3,48(%rdx)
+	ret
+.size sha512_block_data_order_phe,.-sha512_block_data_order_phe
+___
+}}
 
 ######################################################################
 # SIMD code paths

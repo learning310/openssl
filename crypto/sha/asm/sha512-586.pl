@@ -314,6 +314,10 @@ sub BODY_00_15_x86 {
 
 if ($sse2) {
 	&picmeup("edx","OPENSSL_ia32cap_P",$K512,&label("K512"));
+	&mov	("ecx",&DWP(16,"edx"));
+	&test	("ecx",1<<26);
+	&jnz	(&label("loop_xsha512"));
+
 	&mov	("ecx",&DWP(0,"edx"));
 	&test	("ecx",1<<26);
 	&jz	(&label("loop_x86"));
@@ -688,6 +692,16 @@ sub BODY_00_15_ssse3 {		# "phase-less" copy of BODY_00_15_sse2
 }
 &function_end_A();
 }
+
+&set_label("loop_xsha512",32);
+	&mov	("esp","ebx"); # restore sp
+
+	&mov	("edi",&wparam(0));
+	&mov	("esi",&wparam(1));
+	&mov	("ecx",&wparam(2));
+	&data_byte(0xf3,0x0f,0xa6,0xe0);	# rep xsha512
+&function_end_A();
+
 &set_label("loop_x86",16);
     # copy input block to stack reversing byte and qword order
     for ($i=0;$i<8;$i++) {
