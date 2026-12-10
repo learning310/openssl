@@ -118,6 +118,30 @@ aka AVX512IFMA extension;
 
 =back
 
+=over 4
+
+=item bit #128 denoting present of SM2 instruction;
+
+=item bit #128+1 denoting enabled of SM2 instruction;
+
+=item bit #128+4 denoting present of CCS extension;
+
+=item bit #128+5 denoting enabled of CCS extension;
+
+=item bit #128+6 denoting present of ACE extension;
+
+=item bit #128+7 denoting enabled of ACE extension;
+
+=item bit #128+10 denoting present of PHE extension;
+
+=item bit #128+11 denoting enabled of PHE extension;
+
+=item bit #128+25 denoting present of PHE2 extension;
+
+=item bit #128+26 denoting enabled of PHE2 extension;
+
+=back
+
 To control this extended capability word use C<:> as delimiter when
 setting up B<OPENSSL_ia32cap> environment variable. For example assigning
 C<:~0x20> would disable AVX2 code paths, and C<:0> - all post-AVX

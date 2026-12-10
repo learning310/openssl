@@ -47,6 +47,28 @@ for (@ARGV) { $sse2=1 if (/-DOPENSSL_IA32_SSE2/); }
 	&or	("ebp","eax");		# 0 indicates Intel CPU
 	&jz	(&label("intel"));
 
+	&cmp	("ebx",0x746E6543);	# "Cent"
+	&setne	(&LB("eax"));
+	&mov	("esi","eax");
+	&cmp	("edx",0x48727561);	# "aurH"
+	&setne	(&LB("eax"));
+	&or	("esi","eax");
+	&cmp	("ecx",0x736C7561);	# "auls"
+	&setne	(&LB("eax"));
+	&or	("esi","eax");		# 0 indicates Zhaoxin CPU
+	&jz	(&label("zhaoxin"));
+
+	&cmp	("ebx",0x68532020);	# "  Sh"
+	&setne	(&LB("eax"));
+	&mov	("esi","eax");
+	&cmp	("edx",0x68676E61);	# "angh"
+	&setne	(&LB("eax"));
+	&or	("esi","eax");
+	&cmp	("ecx",0x20206961);	# "ai  "
+	&setne	(&LB("eax"));
+	&or	("esi","eax");		# 0 indicates Zhaoxin CPU
+	&jz	(&label("zhaoxin"));
+
 	&cmp	("ebx",0x68747541);	# "Auth"
 	&setne	(&LB("eax"));
 	&mov	("esi","eax");
@@ -87,6 +109,17 @@ for (@ARGV) { $sse2=1 if (/-DOPENSSL_IA32_SSE2/); }
 	&ja	(&label("generic"));
 	&and	("edx",0xefffffff);	# clear hyper-threading bit
 	&jmp	(&label("generic"));
+
+&set_label("zhaoxin");
+	&mov	("eax",0xC0000000);
+	&cpuid	();
+	&cmp	("eax",0xC0000001);
+	&jb	(&label("intel"));
+	&mov	("eax",0xC0000001);
+	&cpuid	();
+	&or	("edx",1<<4); # set Nano bit#4
+	&mov	("esi",&wparam(0));
+	&mov	(&DWP(16,"esi"),"edx");
 
 &set_label("intel");
 	&cmp	("edi",4);

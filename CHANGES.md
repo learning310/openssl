@@ -199,6 +199,11 @@ OpenSSL 3.4
 
    *Watson Ladd*
 
+ * Extended OPENSSL_ia32cap support to accommodate additional CPUID feature/capability bits
+   in leaf 0xC0000001 (Centaur Extended Feature Flags).
+
+   *George Xue, Yun Shen, Alan Song*
+
 OpenSSL 3.3
 -----------
 
