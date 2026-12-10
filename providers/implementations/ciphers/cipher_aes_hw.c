@@ -136,7 +136,7 @@ const PROV_CIPHER_HW *ossl_prov_cipher_hw_aes_##mode(size_t keybits)           \
     return &aes_##mode;                                                        \
 }
 
-#if defined(AESNI_CAPABLE)
+#if defined(AESNI_CAPABLE) || defined(ACE_CAPABLE)
 # include "cipher_aes_hw_aesni.inc"
 #elif defined(SPARC_AES_CAPABLE)
 # include "cipher_aes_hw_t4.inc"

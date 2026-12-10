@@ -257,6 +257,27 @@ void aesni_ccm64_decrypt_blocks(const unsigned char *in,
                                 const unsigned char ivec[16],
                                 unsigned char cmac[16]);
 
+/* ACE section */
+#  define ACE_CAPABLE   (OPENSSL_ia32cap_P[4] & 0x80)
+
+void ace_encrypt(const unsigned char in[16],
+                 unsigned char out[16], const void *key);
+
+void ace_ecb_encrypt(unsigned char *out, const unsigned char *in,
+                     const AES_KEY *key, size_t len, u32 *ctl);
+
+void ace_cbc_encrypt(unsigned char *out, const unsigned char *in,
+                     const AES_KEY *key, size_t len, unsigned char *ivec, u32 *ctl);
+
+void ace_ctr_encrypt(unsigned char *out, const unsigned char *in,
+                     const AES_KEY *key, size_t len, unsigned char *ivec, u32 *ctl);
+
+void ace_cfb_encrypt(unsigned char *out, const unsigned char *in,
+                     const AES_KEY *key, size_t len, unsigned char *ivec, u32 *ctl);
+
+void ace_ofb_encrypt(unsigned char *out, const unsigned char *in,
+                     const AES_KEY *key, size_t len, unsigned char *ivec, u32 *ctl);
+
 #  if defined(__x86_64) || defined(__x86_64__) || defined(_M_AMD64) || defined(_M_X64)
 size_t aesni_gcm_encrypt(const unsigned char *in, unsigned char *out, size_t len,
                          const void *key, unsigned char ivec[16], u64 *Xi);
