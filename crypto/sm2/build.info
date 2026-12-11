@@ -1,5 +1,22 @@
 LIBS=../../libcrypto
+
+# GMI SM2 instruction support (x86/x86-64 only)
+IF[{- !$disabled{asm} -}]
+  $SM2ASM_x86_64=sm2-x86_64-gmi.s
+  $SM2DEF_x86_64=OPENSSL_SM2_ASM
+
+  $SM2ASM_x86=sm2-x86-gmi.s
+  $SM2DEF_x86=OPENSSL_SM2_ASM
+
+  IF[$SM2ASM_{- $target{asm_arch} -}]
+    $SM2ASM=$SM2ASM_{- $target{asm_arch} -}
+    $SM2DEF=$SM2DEF_{- $target{asm_arch} -}
+  ENDIF
+ENDIF
+
 SOURCE[../../libcrypto]=\
-        sm2_sign.c sm2_crypt.c sm2_err.c sm2_key.c
+        sm2_sign.c sm2_crypt.c sm2_err.c sm2_key.c sm2_gmi.c $SM2ASM
+DEFINE[../../libcrypto]=$SM2DEF
 
-
+GENERATE[sm2-x86_64-gmi.s]=asm/sm2-x86_64-gmi.pl
+GENERATE[sm2-x86-gmi.s]=asm/sm2-x86-gmi.pl

@@ -18,6 +18,7 @@
 #include "crypto/sm2.h"
 #include "crypto/sm2err.h"
 #include "crypto/ec.h" /* ossl_ecdh_kdf_X9_63() */
+#include "sm2_gmi.h"
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/bn.h>
@@ -139,6 +140,12 @@ int ossl_sm2_encrypt(const EC_KEY *key,
 
     if (hash == NULL || C3_size <= 0) {
         ERR_raise(ERR_LIB_SM2, ERR_R_INTERNAL_ERROR);
+        goto done;
+    }
+
+    if (ossl_sm2_gmi_encrypt(key, digest, msg, msg_len, ciphertext_buf,
+                             ciphertext_len)) {
+        rc = 1;
         goto done;
     }
 
@@ -301,6 +308,12 @@ int ossl_sm2_decrypt(const EC_KEY *key,
        goto done;
 
     memset(ptext_buf, 0xFF, *ptext_len);
+
+    if (ossl_sm2_gmi_decrypt(key, digest, ciphertext, ciphertext_len,
+                             ptext_buf, ptext_len)) {
+        rc = 1;
+        goto done;
+    }
 
     sm2_ctext = d2i_SM2_Ciphertext(NULL, &ciphertext, ciphertext_len);
 

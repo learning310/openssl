@@ -14,6 +14,7 @@
 #include "crypto/sm2.h"
 #include "crypto/sm2err.h"
 #include "crypto/ec.h" /* ossl_ec_group_do_inverse_ord() */
+#include "sm2_gmi.h"
 #include "internal/numbers.h"
 #include <openssl/err.h>
 #include <openssl/evp.h>
@@ -462,6 +463,9 @@ int ossl_sm2_internal_sign(const unsigned char *dgst, int dgstlen,
         goto done;
     }
 
+    if (ossl_sm2_gmi_sign(eckey, dgst, sig, siglen))
+        return 1;
+
     e = BN_bin2bn(dgst, dgstlen, NULL);
     if (e == NULL) {
        ERR_raise(ERR_LIB_SM2, ERR_R_BN_LIB);
@@ -513,6 +517,11 @@ int ossl_sm2_internal_verify(const unsigned char *dgst, int dgstlen,
     derlen = i2d_ECDSA_SIG(s, &der);
     if (derlen != sig_len || memcmp(sig, der, derlen) != 0) {
         ERR_raise(ERR_LIB_SM2, SM2_R_INVALID_ENCODING);
+        goto done;
+    }
+
+    if (ossl_sm2_gmi_verify(eckey, dgst, sig)) {
+        ret = 1;
         goto done;
     }
 
