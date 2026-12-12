@@ -37,10 +37,10 @@ static variant_char *ossl_getenv(const char *name)
      * just ignore |name| and use equivalent wide-char L-literal.
      * As well as to ignore excessively long values...
      */
-    static WCHAR value[48];
-    DWORD len = GetEnvironmentVariableW(L"OPENSSL_ia32cap", value, 48);
+    static WCHAR value[64];
+    DWORD len = GetEnvironmentVariableW(L"OPENSSL_ia32cap", value, 64);
 
-    return (len > 0 && len < 48) ? value : NULL;
+    return (len > 0 && len < 64) ? value : NULL;
 }
 #  else
 typedef char variant_char;
@@ -130,18 +130,33 @@ void OPENSSL_cpuid_setup(void)
             IA32CAP vecx;
 
             env++;
-            off = (env[0] == '~') ? 1 : 0;
-            vecx = ossl_strtouint64(env + off);
-            if (off) {
-                OPENSSL_ia32cap_P[2] &= ~(unsigned int)vecx;
-                OPENSSL_ia32cap_P[3] &= ~(unsigned int)(vecx >> 32);
+            if (env[0] != ':') {
+                off = (env[0] == '~') ? 1 : 0;
+                vecx = ossl_strtouint64(env + off);
+                if (off) {
+                    OPENSSL_ia32cap_P[2] &= ~(unsigned int)vecx;
+                    OPENSSL_ia32cap_P[3] &= ~(unsigned int)(vecx >> 32);
+                } else {
+                    OPENSSL_ia32cap_P[2] = (unsigned int)vecx;
+                    OPENSSL_ia32cap_P[3] = (unsigned int)(vecx >> 32);
+                }
+            }
+
+            if ((env = ossl_strchr(env, ':')) != NULL) {
+                env++;
+                off = (env[0] == '~') ? 1 : 0;
+                vecx = ossl_strtouint64(env + off);
+                if (off)
+                    OPENSSL_ia32cap_P[4] &= ~(unsigned int)vecx;
+                else
+                    OPENSSL_ia32cap_P[4] = (unsigned int)vecx;
             } else {
-                OPENSSL_ia32cap_P[2] = (unsigned int)vecx;
-                OPENSSL_ia32cap_P[3] = (unsigned int)(vecx >> 32);
+                OPENSSL_ia32cap_P[4] = 0;
             }
         } else {
             OPENSSL_ia32cap_P[2] = 0;
             OPENSSL_ia32cap_P[3] = 0;
+            OPENSSL_ia32cap_P[4] = 0;
         }
     } else {
         vec = OPENSSL_ia32_cpuid(OPENSSL_ia32cap_P);
